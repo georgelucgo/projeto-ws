@@ -1,7 +1,7 @@
 
 import express, { Request, Response, NextFunction } from "express";
 import dotenv from "dotenv";
-
+import { randomUUID } from "node:crypto";
 import pedidosRoutes from "./routes/pedidos.routes";
 import { AppError } from "./errors/AppError";
 
@@ -12,16 +12,35 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
 
+
+app.use((req, res, next) => {
+  const correlationId =
+    req.header("x-correlation-id")?.trim() || randomUUID();
+
+  res.locals.correlationId = correlationId;
+  res.setHeader("x-correlation-id", correlationId);
+
+  res.on("finish", () => {
+    console.log(JSON.stringify({
+      service: "pedidos",
+      correlationId,
+      action: `${req.method} ${req.path}`,
+      status: res.statusCode
+    }));
+  });
+
+  next();
+});
+
 app.get("/health", (req, res) => {
   res.status(200).json({
     mensagem: "Serviço de Pedidos funcionando"
   });
 });
 
-// Registrar as rotas
+
 app.use(pedidosRoutes);
 
-// Tratamento de erros
 app.use((
   error: unknown,
   req: Request,

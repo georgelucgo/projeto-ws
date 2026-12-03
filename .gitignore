@@ -6,25 +6,13 @@ node_modules/
 .env.*
 !.env.example
 
-# Arquivos compilados
+# Compilação
 dist/
 build/
-
-# Logs
-*.log
-npm-debug.log*
-
-# Arquivos temporários
-*.tmp
-.DS_Store
-Thumbs.db
-
-# Arquivos do editor
-.vscode/
-.idea/
 
 # Prisma Client gerado
 **/src/generated/prisma/
 
-# Cache
+# Logs e arquivos temporários
+*.log
 *.tsbuildinfo

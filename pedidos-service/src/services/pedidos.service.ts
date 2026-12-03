@@ -3,6 +3,7 @@ import { CriarPedidoInput } from "../types";
 import { reservarEstoque } from "../clients/catalogo.client";
 import { pedidosRepository } from "../repositories/pedidos.repository";
 import { AppError } from "../errors/AppError";
+import { enviarNotificacao } from "../clients/notificacoes.client";
 
 // Converte dados do Prisma para o formato da API
 function formatarPedido(pedido: any) {
@@ -19,9 +20,14 @@ function formatarPedido(pedido: any) {
   };
 }
 
-export async function criarPedido(input: CriarPedidoInput) {
+
+export async function criarPedido(
+  input: CriarPedidoInput,
+  correlationId: string
+) {
   const { produtoId, quantidade, clienteEmail } = input ?? {};
 
+  // 1. Validar
   if (
     !Number.isInteger(produtoId) ||
     produtoId <= 0 ||
@@ -37,15 +43,26 @@ export async function criarPedido(input: CriarPedidoInput) {
     );
   }
 
-  // Reserva no Catálogo primeiro
-  const reserva = await reservarEstoque(produtoId, quantidade);
+  // 2. Reservar estoque
+  const reserva = await reservarEstoque(
+    produtoId,
+    quantidade,
+    correlationId
+  );
 
+  console.log(JSON.stringify({
+    service: "pedidos",
+    correlationId,
+    action: "reservar_estoque",
+    status: "sucesso"
+  }));
+
+  // 3. Calcular total e persistir pedido
   const precoUnitario = reserva.precoUnitario;
   const total = Number(
     (precoUnitario * quantidade).toFixed(2)
   );
 
-  // Agora salva no PostgreSQL
   const pedido = await pedidosRepository.criar({
     produtoId,
     quantidade,
@@ -54,8 +71,39 @@ export async function criarPedido(input: CriarPedidoInput) {
     total
   });
 
-  return formatarPedido(pedido);
+  let notificacaoStatus = "enviada";
+
+  try {
+    const resposta = await enviarNotificacao(
+      pedido.id,
+      clienteEmail,
+      correlationId
+    );
+
+    if (!resposta.ok) {
+      notificacaoStatus = "pendente";
+    }
+  } catch {
+    notificacaoStatus = "pendente";
+  }
+
+  console.log(JSON.stringify({
+    service: "pedidos",
+    correlationId,
+    action: "enviar_notificacao",
+    pedidoId: pedido.id,
+    status: notificacaoStatus
+  }));
+
+  const atualizado =
+    await pedidosRepository.atualizarNotificacaoStatus(
+      pedido.id,
+      notificacaoStatus
+    );
+
+  return formatarPedido(atualizado);
 }
+
 
 export async function listarPedidos() {
   const pedidos = await pedidosRepository.listar();

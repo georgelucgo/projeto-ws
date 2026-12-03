@@ -14,10 +14,26 @@ const PORT = Number(process.env.PORT) || 3001;
 
 app.use(express.json());
 
-// Registrar rotas
+
+app.use((req, res, next) => {
+  const correlationId =
+    req.header("x-correlation-id") || "sem-id";
+
+  res.on("finish", () => {
+    console.log(JSON.stringify({
+      service: "catalogo",
+      correlationId,
+      action: `${req.method} ${req.path}`,
+      status: res.statusCode
+    }));
+  });
+
+  next();
+});
+
+
 app.use(produtosRoutes);
 
-// Tratamento de erros
 app.use((
   error: unknown,
   req: Request,

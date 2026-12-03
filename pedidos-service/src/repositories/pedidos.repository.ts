@@ -1,4 +1,3 @@
-
 import { prisma } from "../lib/prisma";
 
 type NovoPedido = {
@@ -12,13 +11,13 @@ type NovoPedido = {
 export const pedidosRepository = {
   listar() {
     return prisma.pedido.findMany({
-      orderBy: { id: "asc" }
+      orderBy: { id: "asc" },
     });
   },
 
   buscarPorId(id: number) {
     return prisma.pedido.findUnique({
-      where: { id }
+      where: { id },
     });
   },
 
@@ -26,8 +25,15 @@ export const pedidosRepository = {
     return prisma.pedido.create({
       data: {
         ...dados,
-        status: "CONFIRMADO"
-      }
+        status: "CONFIRMADO",
+      },
     });
-  }
+  },
+
+  atualizarNotificacaoStatus(id: number, notificacaoStatus: string) {
+    return prisma.pedido.update({
+      where: { id },
+      data: { notificacaoStatus },
+    });
+  },
 };
