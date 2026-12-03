@@ -1,2 +1,30 @@
-node_modules
+# Dependências
+node_modules/
+
+# Variáveis de ambiente
 .env
+.env.*
+!.env.example
+
+# Arquivos compilados
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Arquivos temporários
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Arquivos do editor
+.vscode/
+.idea/
+
+# Prisma Client gerado
+**/src/generated/prisma/
+
+# Cache
+*.tsbuildinfo

@@ -1,11 +1,9 @@
 
-import { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction } from "express";
 import * as pedidoService from "../services/pedidos.service";
 
 export async function criar(
-  req: Request,
-  res: Response,
-  next: NextFunction
+  req: Request, res: Response, next: NextFunction
 ) {
   try {
     const pedido = await pedidoService.criarPedido(req.body);
@@ -15,20 +13,24 @@ export async function criar(
   }
 }
 
-export function listar(req: Request, res: Response) {
-  const pedidos = pedidoService.listarPedidos();
-  res.status(200).json(pedidos);
-}
-
-export function buscarPorId(
-  req: Request,
-  res: Response,
-  next: NextFunction
+export async function listar(
+  req: Request, res: Response, next: NextFunction
 ) {
   try {
-    const id = Number(req.params.id);
-    const pedido = pedidoService.buscarPedidoPorId(id);
+    const pedidos = await pedidoService.listarPedidos();
+    res.status(200).json(pedidos);
+  } catch (error) {
+    next(error);
+  }
+}
 
+export async function buscarPorId(
+  req: Request, res: Response, next: NextFunction
+) {
+  try {
+    const pedido = await pedidoService.buscarPedidoPorId(
+      Number(req.params.id)
+    );
     res.status(200).json(pedido);
   } catch (error) {
     next(error);

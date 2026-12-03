@@ -1,15 +1,27 @@
 
-import { Pedido, CriarPedidoInput } from "../types";
-import { pedidos } from "../data/pedidos";
+import { CriarPedidoInput } from "../types";
 import { reservarEstoque } from "../clients/catalogo.client";
+import { pedidosRepository } from "../repositories/pedidos.repository";
 import { AppError } from "../errors/AppError";
 
-let proximoId = 1;
+// Converte dados do Prisma para o formato da API
+function formatarPedido(pedido: any) {
+  return {
+    id: pedido.id,
+    produtoId: pedido.produtoId,
+    quantidade: pedido.quantidade,
+    clienteEmail: pedido.clienteEmail,
+    precoUnitario: Number(pedido.precoUnitario),
+    total: Number(pedido.total),
+    status: "confirmado",
+    notificacaoStatus: pedido.notificacaoStatus,
+    criadoEm: pedido.criadoEm
+  };
+}
 
 export async function criarPedido(input: CriarPedidoInput) {
   const { produtoId, quantidade, clienteEmail } = input ?? {};
 
-  // 1. Validar os dados
   if (
     !Number.isInteger(produtoId) ||
     produtoId <= 0 ||
@@ -25,43 +37,33 @@ export async function criarPedido(input: CriarPedidoInput) {
     );
   }
 
-  // 2. Reservar estoque no Catálogo
-  const reserva = await reservarEstoque(
-    produtoId,
-    quantidade
-  );
+  // Reserva no Catálogo primeiro
+  const reserva = await reservarEstoque(produtoId, quantidade);
 
-  // 3. Calcular o total
+  const precoUnitario = reserva.precoUnitario;
   const total = Number(
-    (reserva.precoUnitario * quantidade).toFixed(2)
+    (precoUnitario * quantidade).toFixed(2)
   );
 
-  // 4. Criar o objeto Pedido
-  const novoPedido: Pedido = {
-    id: proximoId++,
+  // Agora salva no PostgreSQL
+  const pedido = await pedidosRepository.criar({
     produtoId,
     quantidade,
-    precoUnitario: reserva.precoUnitario,
-    total,
     clienteEmail,
-    status: "confirmado",
-    notificacaoStatus: "nao_enviada",
-    criadoEm: new Date().toISOString()
-  };
+    precoUnitario,
+    total
+  });
 
-  // 5. Salvar no array
-  pedidos.push(novoPedido);
-
-  // 6. Retornar pedido criado
-  return novoPedido;
+  return formatarPedido(pedido);
 }
 
-export function listarPedidos() {
-  return pedidos;
+export async function listarPedidos() {
+  const pedidos = await pedidosRepository.listar();
+  return pedidos.map(formatarPedido);
 }
 
-export function buscarPedidoPorId(id: number) {
-  const pedido = pedidos.find(p => p.id === id);
+export async function buscarPedidoPorId(id: number) {
+  const pedido = await pedidosRepository.buscarPorId(id);
 
   if (!pedido) {
     throw new AppError(
@@ -71,5 +73,5 @@ export function buscarPedidoPorId(id: number) {
     );
   }
 
-  return pedido;
+  return formatarPedido(pedido);
 }
